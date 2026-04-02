@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vértiq — Simulador de Compromissada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;1,14..32,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #080808;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --surface3: #222222;
+    --gold: #F5C518;
+    --gold-dim: #c99f12;
+    --gold-glow: rgba(245, 197, 24, 0.15);
+    --gold-glow-strong: rgba(245, 197, 24, 0.25);
+    --text: #F0EDE6;
+    --text-muted: #777;
+    --text-dim: #444;
+    --border: rgba(245, 197, 24, 0.12);
+    --border-hover: rgba(245, 197, 24, 0.35);
+    --success: #4CAF7D;
+    --danger: #E05555;
+    --radius: 12px;
+    --radius-lg: 20px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245,197,24,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 30% at 90% 80%, rgba(245,197,24,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(245,197,24,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(245,197,24,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; }
+
+  header {
+    padding: 24px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(8,8,8,0.85);
+  }
+
+  .logo { display: flex; align-items: center; gap: 14px; }
+  .logo-wordmark { display: flex; align-items: center; gap: 10px; }
+  .logo-text { font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; color: #fff; }
+  .logo-text .accent { color: var(--gold); }
+  .logo-divider { width: 1px; height: 28px; background: rgba(255,255,255,0.2); }
+  .logo-xp-box { background: var(--gold); border-radius: 6px; padding: 3px 7px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 13px; font-weight: 800; color: #000; letter-spacing: 0.5px; }
+
+  .header-badge { font-size: 11px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); border: 1px solid var(--border-hover); padding: 5px 14px; border-radius: 50px; background: var(--gold-glow); }
+
+  .hero { text-align: center; padding: 80px 24px 60px; max-width: 760px; margin: 0 auto; }
+  .hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin-bottom: 24px; }
+  .hero-eyebrow::before, .hero-eyebrow::after { content: ''; width: 28px; height: 1px; background: var(--gold); opacity: 0.5; }
+  .hero h1 { font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(32px, 6vw, 56px); font-weight: 800; line-height: 1.08; letter-spacing: -1.5px; margin-bottom: 20px; color: #fff; }
+  .hero h1 em { font-style: normal; color: var(--gold); }
+  .hero p { font-size: 17px; font-weight: 300; color: var(--text-muted); line-height: 1.6; max-width: 520px; margin: 0 auto; }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 48px 24px 100px; }
+
+  .calc-grid { display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .calc-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px; position: relative; overflow: hidden; }
+  .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: 0.5; }
+
+  .card-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; }
+  .card-title-icon { width: 32px; height: 32px; background: var(--gold-glow); border: 1px solid var(--border-hover); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+
+  .input-wrap { position: relative; }
+  .input-prefix { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 600; color: var(--gold); pointer-events: none; }
+  .input-suffix { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 600; color: var(--text-muted); pointer-events: none; }
+
+  input[type="number"], input[type="text"], input[type="date"], select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 500; color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s; -moz-appearance: textfield; }
+  input[type="date"] { color-scheme: dark; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .has-prefix input { padding-left: 38px; }
+  .has-suffix input { padding-right: 44px; }
+  input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-glow); }
+  select { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23777' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+
+  .calc-btn { width: 100%; padding: 15px; border: none; border-radius: var(--radius); background: var(--gold); color: #000; font-family: 'Bricolage Grotesque', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; letter-spacing: 0.3px; transition: all 0.2s ease; position: relative; overflow: hidden; }
+  .calc-btn:hover { background: #ffd500; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(245,197,24,0.3); }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .form-note { font-size: 11px; color: var(--text-dim); line-height: 1.5; margin-top: 6px; }
+
+  .results-area { display: flex; flex-direction: column; gap: 20px; }
+  .results-hidden { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 380px; text-align: center; gap: 16px; }
+  .results-hidden-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--gold-glow); border: 1px solid var(--border-hover); display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto; }
+  .results-hidden h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 18px; font-weight: 700; color: #fff; }
+  .results-hidden p { font-size: 14px; color: var(--text-muted); max-width: 280px; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 700px) { .summary-grid { grid-template-columns: 1fr; } }
+
+  .summary-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-align: center; position: relative; overflow: hidden; transition: border-color 0.2s; }
+  .summary-card.highlight { border-color: var(--gold); background: var(--gold-glow); }
+  .summary-card.highlight::before { content: '✦ MELHOR'; position: absolute; top: 10px; right: 10px; font-size: 9px; font-weight: 700; letter-spacing: 1px; color: var(--gold); }
+
+  .sum-label { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; }
+  .sum-value { font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; font-weight: 800; color: #fff; margin-bottom: 4px; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  .sum-value.gold { color: var(--gold); }
+  .sum-sub { font-size: 12px; color: var(--text-dim); }
+
+  .chart-wrapper { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; position: relative; }
+  .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .chart-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 14px; font-weight: 700; color: #fff; }
+  .chart-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  canvas { max-height: 260px; }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .table-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .table-header h3 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 14px; font-weight: 700; color: #fff; }
+  .table-overflow { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { padding: 12px 16px; text-align: right; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); background: var(--surface2); white-space: nowrap; }
+  thead th:first-child { text-align: left; }
+  tbody tr { border-bottom: 1px solid rgba(255,255,255,0.03); transition: background 0.15s; }
+  tbody tr:hover { background: rgba(245,197,24,0.03); }
+  tbody td { padding: 12px 16px; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody td:first-child { text-align: left; color: var(--text-dim); font-weight: 500; }
+  tbody td.gold-text { color: var(--gold); font-weight: 600; }
+  tbody td.win { color: var(--success); font-weight: 600; }
+  tbody td.loss { color: var(--danger); }
+
+  .highlight-box { background: var(--gold-glow); border: 1px solid var(--border-hover); border-radius: var(--radius); padding: 16px 20px; display: flex; gap: 14px; align-items: flex-start; }
+  .highlight-box .icon { font-size: 20px; flex-shrink: 0; margin-top: 2px; }
+  .highlight-box-content h4 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 4px; }
+  .highlight-box-content p { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .progress-bar { height: 6px; background: var(--surface3); border-radius: 50px; overflow: hidden; margin-bottom: 14px; }
+  .progress-fill { height: 100%; border-radius: 50px; transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .progress-gold { background: linear-gradient(90deg, var(--gold-dim), var(--gold)); }
+  .progress-white { background: linear-gradient(90deg, #555, #aaa); }
+  .progress-green { background: linear-gradient(90deg, #2d7a4e, var(--success)); }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 24px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); padding: 40px; max-width: 460px; width: 100%; position: relative; animation: modalIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes modalIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+  .modal::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--gold), #fff6a0, var(--gold)); }
+  .modal-close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .modal-close:hover { border-color: var(--gold); color: var(--gold); }
+  .modal-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--gold-glow); border: 1px solid var(--border-hover); display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 20px; }
+  .modal h2 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+  .modal p { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; line-height: 1.5; }
+  .modal-form-group { margin-bottom: 14px; }
+  .modal-form-group label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+  .modal-form-group input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-family: 'Inter', sans-serif; font-size: 15px; color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+  .modal-form-group input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-glow); }
+  .modal-submit { width: 100%; padding: 15px; border: none; border-radius: 10px; background: var(--gold); color: #000; font-family: 'Bricolage Grotesque', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; transition: all 0.2s; }
+  .modal-submit:hover { background: #ffd500; transform: translateY(-1px); }
+  .modal-disclaimer { font-size: 10px; color: var(--text-dim); text-align: center; margin-top: 14px; line-height: 1.4; }
+
+  footer { border-top: 1px solid var(--border); padding: 32px 48px; text-align: center; font-size: 11px; color: var(--text-dim); line-height: 1.7; }
+
+  .slide-up { animation: slideUp 0.4s ease both; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 600px) {
+    header { padding: 16px 20px; }
+    .hero { padding: 48px 20px 40px; }
+    .card { padding: 22px; }
+    .modal { padding: 28px 22px; }
+    .summary-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+<header>
+  <div class="logo">
+    <div class="logo-wordmark">
+      <span class="logo-text">V<span class="accent">é</span>rtiq</span>
+      <div class="logo-divider"></div>
+      <span class="logo-xp-box">xp</span>
+    </div>
+  </div>
+  <div class="header-badge">Simulador de Compromissada</div>
+</header>
+
+<div class="hero">
+  <div class="hero-eyebrow">Renda Fixa · Compromissada</div>
+  <h1>Quanto sua <em>Compromissada</em><br>rende de verdade?</h1>
+  <p>Compare a Compromissada com CDB e Conta Remunerada. Veja o impacto do IOF e descubra onde seu dinheiro rende mais.</p>
+</div>
+
+<div class="main">
+  <div class="calc-grid">
+
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-icon">⚙️</div>
+        Parâmetros da Simulação
+      </div>
+
+      <div class="form-group">
+        <label>Valor Investido</label>
+        <div class="input-wrap has-prefix">
+          <span class="input-prefix">R$</span>
+          <input type="number" id="comp-valor" value="100000" min="1000" step="1000">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>SELIC Atual (% a.a.)</label>
+        <div class="input-wrap has-suffix">
+          <input type="number" id="comp-selic" value="15" min="1" max="30" step="0.25">
+          <span class="input-suffix">% a.a.</span>
+        </div>
+        <div class="form-note">CDI = SELIC − 0,1% · fórmula composta (convenção BACEN)</div>
+      </div>
+
+      <div class="form-group">
+        <label>Taxa Compromissada (% do CDI)</label>
+        <div class="input-wrap has-suffix">
+          <input type="number" id="comp-taxa" value="85" min="1" max="120" step="1">
+          <span class="input-suffix">% CDI</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Taxa CDB (% do CDI)</label>
+        <div class="input-wrap has-suffix">
+          <input type="number" id="comp-cdb" value="100" min="1" max="150" step="1">
+          <span class="input-suffix">% CDI</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Taxa Conta Remunerada (% do CDI)</label>
+        <div class="input-wrap has-suffix">
+          <input type="number" id="comp-conta" value="10" min="1" max="120" step="1">
+          <span class="input-suffix">% CDI</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Data de Aplicação</label>
+        <input type="date" id="comp-data">
+        <div class="form-note">Usada para contar dias corridos reais (IOF)</div>
+      </div>
+
+      <div class="form-group">
+        <label>Dias Úteis a Simular</label>
+        <select id="comp-dias">
+          <option value="5">5 dias úteis (~1 semana)</option>
+          <option value="10">10 dias úteis (~2 semanas)</option>
+          <option value="15">15 dias úteis (~3 semanas)</option>
+          <option value="20" selected>20 dias úteis (~1 mês)</option>
+          <option value="30">30 dias úteis (~6 semanas)</option>
+        </select>
+      </div>
+
+      <div class="divider"></div>
+      <button class="calc-btn" onclick="calcComp()">Simular Rendimentos →</button>
+    </div>
+
+    <div class="results-area" id="comp-results">
+      <div class="results-hidden card">
+        <div class="results-hidden-icon">📊</div>
+        <h3>Pronto para simular?</h3>
+        <p>Preencha os parâmetros ao lado e clique em "Simular Rendimentos" para ver sua análise completa.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  <strong style="color:var(--text-muted)">Vértiq</strong> — Simulador Financeiro para fins educacionais e de marketing.<br>
+  Os valores calculados são estimativas com base nos parâmetros informados. Rentabilidade passada não é garantia de retornos futuros.<br>
+  Verifique as condições vigentes com seu assessor antes de investir.
+</footer>
+
+</div>
+
+<!-- LEAD MODAL -->
+<div class="modal-overlay" id="lead-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-icon">🎯</div>
+    <h2>Seus resultados estão prontos!</h2>
+    <p>Informe seus dados para ver a simulação completa e receber análises personalizadas da Vértiq.</p>
+    <div class="modal-form-group">
+      <label>Nome completo</label>
+      <input type="text" id="lead-nome" placeholder="Seu nome">
+    </div>
+    <div class="modal-form-group">
+      <label>E-mail</label>
+      <input type="text" id="lead-email" placeholder="seu@email.com">
+    </div>
+    <div class="modal-form-group">
+      <label>WhatsApp (com DDD)</label>
+      <input type="text" id="lead-tel" placeholder="(11) 99999-9999" oninput="maskPhone(this)">
+    </div>
+    <button class="modal-submit" onclick="submitLead()">Ver Simulação Completa →</button>
+    <div class="modal-disclaimer">
+      Seus dados estão seguros. Ao continuar, você concorda em receber conteúdos<br>
+      da Vértiq. Você pode cancelar a qualquer momento.
+    </div>
+  </div>
+</div>
+
+<script>
+let leadCaptured = false;
+let pendingCalc = null;
+let compChart = null;
+
+// IOF por dias corridos (calendário): chave = dias corridos a partir da aplicação
+const IOF_TABLE = [0,
+  0.96,0.93,0.90,0.86,0.83,0.80,0.76,0.73,0.70,0.66,
+  0.63,0.60,0.56,0.53,0.50,0.46,0.43,0.40,0.36,0.33,
+  0.30,0.26,0.23,0.20,0.16,0.13,0.10,0.06,0.03,0.00
+];
+
+function getIOF(diasCorridos) {
+  if (diasCorridos <= 0) return IOF_TABLE[1]; // segurança: day 0 não existe, usa day 1
+  if (diasCorridos >= 30) return 0;
+  return IOF_TABLE[diasCorridos];
+}
+
+// IR: a planilha "Calculadora Cliente" usa (1−22,5%) em todas as linhas do período simulado.
+const IR_RENDA_FIXA_CURTO = 0.225;
+
+// ─── helpers numéricos ───────────────────────────────────────────────────────
+// Arredonda em 8 casas (igual ao ROUND(,8) do Excel para o CDI diário)
+function round8(x) {
+  return Math.round(x * 1e8) / 1e8;
+}
+
+// Trunca em 16 casas (igual ao TRUNC(,16) do Excel para os acumuladores)
+function trunc16(x) {
+  return Math.trunc(x * 1e16) / 1e16;
+}
+
+// ─── calendário de dias úteis ─────────────────────────────────────────────────
+// Mesma convenção do Excel: WORKDAY(..., Feriados!$A$2:$A$937) — datas extraídas do .xlsx.
+function toDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+const FERIADOS_VERTIQ = new Set(['2001-01-01','2001-02-26','2001-02-27','2001-04-13','2001-04-21','2001-05-01','2001-06-14','2001-09-07','2001-10-12','2001-11-02','2001-11-15','2001-12-25','2002-01-01','2002-02-11','2002-02-12','2002-03-29','2002-04-21','2002-05-01','2002-05-30','2002-09-07','2002-10-12','2002-11-02','2002-11-15','2002-12-25','2003-01-01','2003-03-03','2003-03-04','2003-04-18','2003-04-21','2003-05-01','2003-06-19','2003-09-07','2003-10-12','2003-11-02','2003-11-15','2003-12-25','2004-01-01','2004-02-23','2004-02-24','2004-04-09','2004-04-21','2004-05-01','2004-06-10','2004-09-07','2004-10-12','2004-11-02','2004-11-15','2004-12-25','2005-01-01','2005-02-07','2005-02-08','2005-03-25','2005-04-21','2005-05-01','2005-05-26','2005-09-07','2005-10-12','2005-11-02','2005-11-15','2005-12-25','2006-01-01','2006-02-27','2006-02-28','2006-04-14','2006-04-21','2006-05-01','2006-06-15','2006-09-07','2006-10-12','2006-11-02','2006-11-15','2006-12-25','2007-01-01','2007-02-19','2007-02-20','2007-04-06','2007-04-21','2007-05-01','2007-06-07','2007-09-07','2007-10-12','2007-11-02','2007-11-15','2007-12-25','2008-01-01','2008-02-04','2008-02-05','2008-03-21','2008-04-21','2008-05-01','2008-05-22','2008-09-07','2008-10-12','2008-11-02','2008-11-15','2008-12-25','2009-01-01','2009-02-23','2009-02-24','2009-04-10','2009-04-21','2009-05-01','2009-06-11','2009-09-07','2009-10-12','2009-11-02','2009-11-15','2009-12-25','2010-01-01','2010-02-15','2010-02-16','2010-04-02','2010-04-21','2010-05-01','2010-06-03','2010-09-07','2010-10-12','2010-11-02','2010-11-15','2010-12-25','2011-01-01','2011-03-07','2011-03-08','2011-04-21','2011-04-22','2011-05-01','2011-06-23','2011-09-07','2011-10-12','2011-11-02','2011-11-15','2011-12-25','2012-01-01','2012-02-20','2012-02-21','2012-04-06','2012-04-21','2012-05-01','2012-06-07','2012-09-07','2012-10-12','2012-11-02','2012-11-15','2012-12-25','2013-01-01','2013-02-11','2013-02-12','2013-03-29','2013-04-21','2013-05-01','2013-05-30','2013-09-07','2013-10-12','2013-11-02','2013-11-15','2013-12-25','2014-01-01','2014-03-03','2014-03-04','2014-04-18','2014-04-21','2014-05-01','2014-06-19','2014-09-07','2014-10-12','2014-11-02','2014-11-15','2014-12-25','2015-01-01','2015-02-16','2015-02-17','2015-04-03','2015-04-21','2015-05-01','2015-06-04','2015-09-07','2015-10-12','2015-11-02','2015-11-15','2015-12-25','2016-01-01','2016-02-08','2016-02-09','2016-03-25','2016-04-21','2016-05-01','2016-05-26','2016-09-07','2016-10-12','2016-11-02','2016-11-15','2016-12-25','2017-01-01','2017-02-27','2017-02-28','2017-04-14','2017-04-21','2017-05-01','2017-06-15','2017-09-07','2017-10-12','2017-11-02','2017-11-15','2017-12-25','2018-01-01','2018-02-12','2018-02-13','2018-03-30','2018-04-21','2018-05-01','2018-05-31','2018-09-07','2018-10-12','2018-11-02','2018-11-15','2018-12-25','2019-01-01','2019-03-04','2019-03-05','2019-04-19','2019-04-21','2019-05-01','2019-06-20','2019-09-07','2019-10-12','2019-11-02','2019-11-15','2019-12-25','2020-01-01','2020-02-24','2020-02-25','2020-04-10','2020-04-21','2020-05-01','2020-06-11','2020-09-07','2020-10-12','2020-11-02','2020-11-15','2020-12-25','2021-01-01','2021-02-15','2021-02-16','2021-04-02','2021-04-21','2021-05-01','2021-06-03','2021-09-07','2021-10-12','2021-11-02','2021-11-15','2021-12-25','2022-01-01','2022-02-28','2022-03-01','2022-04-15','2022-04-21','2022-05-01','2022-06-16','2022-09-07','2022-10-12','2022-11-02','2022-11-15','2022-12-25','2023-01-01','2023-02-20','2023-02-21','2023-04-07','2023-04-21','2023-05-01','2023-06-08','2023-09-07','2023-10-12','2023-11-02','2023-11-15','2023-12-25','2024-01-01','2024-02-12','2024-02-13','2024-03-29','2024-04-21','2024-05-01','2024-05-30','2024-09-07','2024-10-12','2024-11-02','2024-11-15','2024-12-25','2025-01-01','2025-03-03','2025-03-04','2025-04-18','2025-04-21','2025-05-01','2025-06-19','2025-09-07','2025-10-12','2025-11-02','2025-11-15','2025-12-25','2026-01-01','2026-02-16','2026-02-17','2026-04-03','2026-04-21','2026-05-01','2026-06-04','2026-09-07','2026-10-12','2026-11-02','2026-11-15','2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-01','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-15','2027-12-25','2028-01-01','2028-02-28','2028-02-29','2028-04-14','2028-04-21','2028-05-01','2028-06-15','2028-09-07','2028-10-12','2028-11-02','2028-11-15','2028-12-25','2029-01-01','2029-02-12','2029-02-13','2029-03-30','2029-04-21','2029-05-01','2029-05-31','2029-09-07','2029-10-12','2029-11-02','2029-11-15','2029-12-25','2030-01-01','2030-03-04','2030-03-05','2030-04-19','2030-04-21','2030-05-01','2030-06-20','2030-09-07','2030-10-12','2030-11-02','2030-11-15','2030-12-25','2031-01-01','2031-02-24','2031-02-25','2031-04-11','2031-04-21','2031-05-01','2031-06-12','2031-09-07','2031-10-12','2031-11-02','2031-11-15','2031-12-25','2032-01-01','2032-02-09','2032-02-10','2032-03-26','2032-04-21','2032-05-01','2032-05-27','2032-09-07','2032-10-12','2032-11-02','2032-11-15','2032-12-25','2033-01-01','2033-02-28','2033-03-01','2033-04-15','2033-04-21','2033-05-01','2033-06-16','2033-09-07','2033-10-12','2033-11-02','2033-11-15','2033-12-25','2034-01-01','2034-02-20','2034-02-21','2034-04-07','2034-04-21','2034-05-01','2034-06-08','2034-09-07','2034-10-12','2034-11-02','2034-11-15','2034-12-25','2035-01-01','2035-02-05','2035-02-06','2035-03-23','2035-04-21','2035-05-01','2035-05-24','2035-09-07','2035-10-12','2035-11-02','2035-11-15','2035-12-25','2036-01-01','2036-02-25','2036-02-26','2036-04-11','2036-04-21','2036-05-01','2036-06-12','2036-09-07','2036-10-12','2036-11-02','2036-11-15','2036-12-25','2037-01-01','2037-02-16','2037-02-17','2037-04-03','2037-04-21','2037-05-01','2037-06-04','2037-09-07','2037-10-12','2037-11-02','2037-11-15','2037-12-25','2038-01-01','2038-03-08','2038-03-09','2038-04-21','2038-04-23','2038-05-01','2038-06-24','2038-09-07','2038-10-12','2038-11-02','2038-11-15','2038-12-25','2039-01-01','2039-02-21','2039-02-22','2039-04-08','2039-04-21','2039-05-01','2039-06-09','2039-09-07','2039-10-12','2039-11-02','2039-11-15','2039-12-25','2040-01-01','2040-02-13','2040-02-14','2040-03-30','2040-04-21','2040-05-01','2040-05-31','2040-09-07','2040-10-12','2040-11-02','2040-11-15','2040-12-25','2041-01-01','2041-03-04','2041-03-05','2041-04-19','2041-04-21','2041-05-01','2041-06-20','2041-09-07','2041-10-12','2041-11-02','2041-11-15','2041-12-25','2042-01-01','2042-02-17','2042-02-18','2042-04-04','2042-04-21','2042-05-01','2042-06-05','2042-09-07','2042-10-12','2042-11-02','2042-11-15','2042-12-25','2043-01-01','2043-02-09','2043-02-10','2043-03-27','2043-04-21','2043-05-01','2043-05-28','2043-09-07','2043-10-12','2043-11-02','2043-11-15','2043-12-25','2044-01-01','2044-02-29','2044-03-01','2044-04-15','2044-04-21','2044-05-01','2044-06-16','2044-09-07','2044-10-12','2044-11-02','2044-11-15','2044-12-25','2045-01-01','2045-02-20','2045-02-21','2045-04-07','2045-04-21','2045-05-01','2045-06-08','2045-09-07','2045-10-12','2045-11-02','2045-11-15','2045-12-25','2046-01-01','2046-02-05','2046-02-06','2046-03-23','2046-04-21','2046-05-01','2046-05-24','2046-09-07','2046-10-12','2046-11-02','2046-11-15','2046-12-25','2047-01-01','2047-02-25','2047-02-26','2047-04-12','2047-04-21','2047-05-01','2047-06-13','2047-09-07','2047-10-12','2047-11-02','2047-11-15','2047-12-25','2048-01-01','2048-02-17','2048-02-18','2048-04-03','2048-04-21','2048-05-01','2048-06-04','2048-09-07','2048-10-12','2048-11-02','2048-11-15','2048-12-25','2049-01-01','2049-03-01','2049-03-02','2049-04-16','2049-04-21','2049-05-01','2049-06-17','2049-09-07','2049-10-12','2049-11-02','2049-11-15','2049-12-25','2050-01-01','2050-02-21','2050-02-22','2050-04-08','2050-04-21','2050-05-01','2050-06-09','2050-09-07','2050-10-12','2050-11-02','2050-11-15','2050-12-25','2051-01-01','2051-02-13','2051-02-14','2051-03-31','2051-04-21','2051-05-01','2051-06-01','2051-09-07','2051-10-12','2051-11-02','2051-11-15','2051-12-25','2052-01-01','2052-03-04','2052-03-05','2052-04-19','2052-04-21','2052-05-01','2052-06-20','2052-09-07','2052-10-12','2052-11-02','2052-11-15','2052-12-25','2053-01-01','2053-02-17','2053-02-18','2053-04-04','2053-04-21','2053-05-01','2053-06-05','2053-09-07','2053-10-12','2053-11-02','2053-11-15','2053-12-25','2054-01-01','2054-02-09','2054-02-10','2054-03-27','2054-04-21','2054-05-01','2054-05-28','2054-09-07','2054-10-12','2054-11-02','2054-11-15','2054-12-25','2055-01-01','2055-03-01','2055-03-02','2055-04-16','2055-04-21','2055-05-01','2055-06-17','2055-09-07','2055-10-12','2055-11-02','2055-11-15','2055-12-25','2056-01-01','2056-02-14','2056-02-15','2056-03-31','2056-04-21','2056-05-01','2056-06-01','2056-09-07','2056-10-12','2056-11-02','2056-11-15','2056-12-25','2057-01-01','2057-03-05','2057-03-06','2057-04-20','2057-04-21','2057-05-01','2057-06-21','2057-09-07','2057-10-12','2057-11-02','2057-11-15','2057-12-25','2058-01-01','2058-02-25','2058-02-26','2058-04-12','2058-04-21','2058-05-01','2058-06-13','2058-09-07','2058-10-12','2058-11-02','2058-11-15','2058-12-25','2059-01-01','2059-02-10','2059-02-11','2059-03-28','2059-04-21','2059-05-01','2059-05-29','2059-09-07','2059-10-12','2059-11-02','2059-11-15','2059-12-25','2060-01-01','2060-03-01','2060-03-02','2060-04-16','2060-04-21','2060-05-01','2060-06-17','2060-09-07','2060-10-12','2060-11-02','2060-11-15','2060-12-25','2061-01-01','2061-02-21','2061-02-22','2061-04-08','2061-04-21','2061-05-01','2061-06-09','2061-09-07','2061-10-12','2061-11-02','2061-11-15','2061-12-25','2062-01-01','2062-02-06','2062-02-07','2062-03-24','2062-04-21','2062-05-01','2062-05-25','2062-09-07','2062-10-12','2062-11-02','2062-11-15','2062-12-25','2063-01-01','2063-02-26','2063-02-27','2063-04-13','2063-04-21','2063-05-01','2063-06-14','2063-09-07','2063-10-12','2063-11-02','2063-11-15','2063-12-25','2064-01-01','2064-02-18','2064-02-19','2064-04-04','2064-04-21','2064-05-01','2064-06-05','2064-09-07','2064-10-12','2064-11-02','2064-11-15','2064-12-25','2065-01-01','2065-02-09','2065-02-10','2065-03-27','2065-04-21','2065-05-01','2065-05-28','2065-09-07','2065-10-12','2065-11-02','2065-11-15','2065-12-25','2066-01-01','2066-02-22','2066-02-23','2066-04-09','2066-04-21','2066-05-01','2066-06-10','2066-09-07','2066-10-12','2066-11-02','2066-11-15','2066-12-25','2067-01-01','2067-02-14','2067-02-15','2067-04-01','2067-04-21','2067-05-01','2067-06-02','2067-09-07','2067-10-12','2067-11-02','2067-11-15','2067-12-25','2068-01-01','2068-03-05','2068-03-06','2068-04-20','2068-04-21','2068-05-01','2068-06-21','2068-09-07','2068-10-12','2068-11-02','2068-11-15','2068-12-25','2069-01-01','2069-02-25','2069-02-26','2069-04-12','2069-04-21','2069-05-01','2069-06-13','2069-09-07','2069-10-12','2069-11-02','2069-11-15','2069-12-25','2070-01-01','2070-02-10','2070-02-11','2070-03-28','2070-04-21','2070-05-01','2070-05-29','2070-09-07','2070-10-12','2070-11-02','2070-11-15','2070-12-25','2071-01-01','2071-03-02','2071-03-03','2071-04-17','2071-04-21','2071-05-01','2071-06-18','2071-09-07','2071-10-12','2071-11-02','2071-11-15','2071-12-25','2072-01-01','2072-02-22','2072-02-23','2072-04-08','2072-04-21','2072-05-01','2072-06-09','2072-09-07','2072-10-12','2072-11-02','2072-11-15','2072-12-25','2073-01-01','2073-02-06','2073-02-07','2073-03-24','2073-04-21','2073-05-01','2073-05-25','2073-09-07','2073-10-12','2073-11-02','2073-11-15','2073-12-25','2074-01-01','2074-02-26','2074-02-27','2074-04-13','2074-04-21','2074-05-01','2074-06-14','2074-09-07','2074-10-12','2074-11-02','2074-11-15','2074-12-25','2075-01-01','2075-02-18','2075-02-19','2075-04-05','2075-04-21','2075-05-01','2075-06-06','2075-09-07','2075-10-12','2075-11-02','2075-11-15','2075-12-25','2076-01-01','2076-03-02','2076-03-03','2076-04-17','2076-04-21','2076-05-01','2076-06-18','2076-09-07','2076-10-12','2076-11-02','2076-11-15','2076-12-25','2077-01-01','2077-02-22','2077-02-23','2077-04-09','2077-04-21','2077-05-01','2077-06-10','2077-09-07','2077-10-12','2077-11-02','2077-11-15','2077-12-25','2078-01-01','2078-02-14','2078-02-15','2078-04-01','2078-04-21','2078-05-01','2078-06-02','2078-09-07','2078-10-12','2078-11-02','2078-11-15','2078-12-25']);
+
+function isBusinessDay(date) {
+  const dow = date.getDay();
+  if (dow === 0 || dow === 6) return false;
+  return !FERIADOS_VERTIQ.has(toDateKey(date));
+}
+// Avança n dias úteis a partir de 'date' (regra próxima ao WORKDAY do Excel).
+function addBusinessDays(date, n) {
+  const d = new Date(date.getTime());
+  let count = 0;
+  while (count < n) {
+    d.setDate(d.getDate() + 1);
+    if (isBusinessDay(d)) count++;
+  }
+  return d;
+}
+
+// Diferença em dias corridos entre duas datas (inteiros)
+function calendarDaysDiff(dateA, dateB) {
+  const utcA = Date.UTC(dateA.getFullYear(), dateA.getMonth(), dateA.getDate());
+  const utcB = Date.UTC(dateB.getFullYear(), dateB.getMonth(), dateB.getDate());
+  return Math.floor((utcB - utcA) / 86400000);
+}
+
+// ─── formatação ──────────────────────────────────────────────────────────────
+function fmtBRL(v) {
+  return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtPct(v, decimals=2) {
+  return v.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + '%';
+}
+
+// ─── modal / lead ─────────────────────────────────────────────────────────────
+function openModal(calcFn) {
+  pendingCalc = calcFn;
+  document.getElementById('lead-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('lead-modal').classList.remove('open');
+}
+
+function maskPhone(input) {
+  let v = input.value.replace(/\D/g,'');
+  if (v.length > 11) v = v.slice(0,11);
+  if (v.length > 7) v = `(${v.slice(0,2)}) ${v.slice(2,7)}-${v.slice(7)}`;
+  else if (v.length > 2) v = `(${v.slice(0,2)}) ${v.slice(2)}`;
+  else if (v.length > 0) v = `(${v}`;
+  input.value = v;
+}
+
+function submitLead() {
+  const nome = document.getElementById('lead-nome').value.trim();
+  const email = document.getElementById('lead-email').value.trim();
+  const tel = document.getElementById('lead-tel').value.trim();
+
+  if (!nome || !email || !tel) {
+    alert('Por favor, preencha todos os campos.');
+    return;
+  }
+
+  const MAKE_WEBHOOK_URL = 'COLE_AQUI_A_URL_DO_SEU_WEBHOOK_MAKE';
+
+  const payload = {
+    nome,
+    email,
+    telefone: tel,
+    data: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
+    origem: 'Calculadora Compromissada — Vértiq'
+  };
+
+  const submitBtn = document.querySelector('.modal-submit');
+  const originalText = submitBtn.textContent;
+  submitBtn.textContent = 'Salvando...';
+  submitBtn.disabled = true;
+
+  if (MAKE_WEBHOOK_URL !== 'COLE_AQUI_A_URL_DO_SEU_WEBHOOK_MAKE') {
+    fetch(MAKE_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(err => console.warn('Erro ao enviar lead:', err))
+      .finally(() => { submitBtn.textContent = originalText; submitBtn.disabled = false; });
+  } else {
+    console.log('Lead capturado (Make não configurado):', payload);
+    submitBtn.textContent = originalText;
+    submitBtn.disabled = false;
+  }
+
+  leadCaptured = true;
+  closeModal();
+  if (pendingCalc) { pendingCalc(); pendingCalc = null; }
+}
+
+// ─── entrada principal ────────────────────────────────────────────────────────
+function calcComp() {
+  if (!leadCaptured) { openModal(calcComp); return; }
+  runCalcComp();
+}
+
+function runCalcComp() {
+  const valor    = parseFloat(document.getElementById('comp-valor').value) || 100000;
+  const selic    = parseFloat(document.getElementById('comp-selic').value) / 100 || 0.1375;
+  const taxaComp = parseFloat(document.getElementById('comp-taxa').value)  / 100 || 0.80;
+  const taxaCDB  = parseFloat(document.getElementById('comp-cdb').value)   / 100 || 1.0;
+  const taxaConta= parseFloat(document.getElementById('comp-conta').value) / 100 || 0.10;
+  const nDias    = parseInt(document.getElementById('comp-dias').value)    || 15;
+
+  // Data de aplicação (padrão = hoje se não preenchida)
+  let startDate;
+  const dataInput = document.getElementById('comp-data').value;
+  if (dataInput) {
+    // Parse como data local (evita problema de timezone com new Date(str))
+    const [y, m, d] = dataInput.split('-').map(Number);
+    startDate = new Date(y, m - 1, d);
+  } else {
+    const today = new Date();
+    startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  }
+
+  // ─── FIX 1: CDI diário correto ────────────────────────────────────────────
+  // Fórmula: ROUND((1 + SELIC − 0,1%)^(1/252) − 1, 8)  ← igual ao Excel
+  // (CDI = SELIC − 10 bps, capitalização composta, 252 d.u.)
+  const cdi_diario = round8((1 + selic - 0.001) ** (1 / 252) - 1);
+
+  const rows = [];
+
+  for (let d = 1; d <= nDias; d++) {
+    // ─── FIX 3: dias corridos reais a partir da data de aplicação ─────────────
+    // Avança d dias úteis e conta quantos dias de calendário se passaram.
+    // Isso garante que fins de semana sejam contados corretamente no IOF.
+    const dateD = addBusinessDays(startDate, d);
+    const diasCorridos = calendarDaysDiff(startDate, dateD);
+    const iof = getIOF(diasCorridos);
+    const ir  = IR_RENDA_FIXA_CURTO;
+
+    // ─── FIX 2: juros compostos com TRUNC(,16) ───────────────────────────────
+    // Fórmula: TRUNC((1 + taxa × CDI_d)^d − 1, 16) × Valor  ← igual ao Excel
+    // A Compromissada é isenta de IOF.
+    const compAcc  = trunc16((1 + taxaComp  * cdi_diario) ** d - 1);
+    const compBruto = compAcc * valor;
+    const compLiq   = compBruto * (1 - ir);
+
+    const cdbAcc    = trunc16((1 + taxaCDB   * cdi_diario) ** d - 1);
+    const cdbBruto  = cdbAcc  * valor;
+    const cdbAposIof= cdbBruto  * (1 - iof);
+    const cdbLiq    = cdbAposIof * (1 - ir);
+
+    const contaAcc    = trunc16((1 + taxaConta * cdi_diario) ** d - 1);
+    const contaBruto  = contaAcc * valor;
+    const contaAposIof= contaBruto  * (1 - iof);
+    const contaLiq    = contaAposIof * (1 - ir);
+
+    // Equivalência: qual % do CDI o CDB precisaria oferecer para igualar a
+    // Compromissada (sem IOF) líquida? = taxaComp / (1 − IOF)
+    const equiv = iof < 1 ? (taxaComp / (1 - iof)) * 100 : null;
+
+    rows.push({ d, diasCorridos, iof, ir, compLiq, cdbLiq, contaLiq, compBruto, cdbBruto, equiv });
+  }
+
+  // ─── resultados finais ────────────────────────────────────────────────────
+  const lastRow = rows[rows.length - 1];
+  const melhor  = lastRow.compLiq >= lastRow.cdbLiq ? 'Compromissada' : 'CDB';
+  const delta   = lastRow.compLiq - lastRow.cdbLiq;
+
+  // ─── monta HTML de resultado ──────────────────────────────────────────────
+  const container = document.getElementById('comp-results');
+  container.innerHTML = '';
+
+  // Summary cards
+  const summaryDiv = document.createElement('div');
+  summaryDiv.className = 'slide-up';
+  summaryDiv.innerHTML = `
+    <div class="summary-grid">
+      <div class="summary-card ${lastRow.compLiq >= lastRow.cdbLiq && lastRow.compLiq >= lastRow.contaLiq ? 'highlight' : ''}">
+        <div class="sum-label">Compromissada Líquido</div>
+        <div class="sum-value ${lastRow.compLiq >= lastRow.cdbLiq ? 'gold' : ''}">R$ ${fmtBRL(valor + lastRow.compLiq)}</div>
+        <div class="sum-sub">em ${nDias} dias úteis · isenta de IOF</div>
+      </div>
+      <div class="summary-card ${lastRow.cdbLiq > lastRow.compLiq ? 'highlight' : ''}">
+        <div class="sum-label">CDB 100% CDI Líquido</div>
+        <div class="sum-value">R$ ${fmtBRL(valor + lastRow.cdbLiq)}</div>
+        <div class="sum-sub">em ${nDias} dias úteis · com IOF</div>
+      </div>
+      <div class="summary-card">
+        <div class="sum-label">Conta Remunerada Líq.</div>
+        <div class="sum-value">R$ ${fmtBRL(valor + lastRow.contaLiq)}</div>
+        <div class="sum-sub">em ${nDias} dias úteis · com IOF</div>
+      </div>
+    </div>`;
+  container.appendChild(summaryDiv);
+
+  // Highlight box
+  const hlDiv = document.createElement('div');
+  hlDiv.className = 'highlight-box slide-up';
+  hlDiv.innerHTML = `
+    <div class="icon">💡</div>
+    <div class="highlight-box-content">
+      <h4>${melhor === 'Compromissada'
+        ? `Compromissada rende R$ ${fmtBRL(Math.abs(delta))} a mais em ${nDias} dias úteis`
+        : `CDB rende R$ ${fmtBRL(Math.abs(delta))} a mais em ${nDias} dias úteis`}</h4>
+      <p>Por ser isenta de IOF, a Compromissada supera o CDB em prazos curtos. A partir de ~30 dias corridos, o IOF zera e o CDB tende a superar dependendo da taxa.</p>
+    </div>`;
+  container.appendChild(hlDiv);
+
+  // Progress bars
+  const progDiv = document.createElement('div');
+  progDiv.className = 'card slide-up';
+  const maxVal = Math.max(lastRow.compLiq, lastRow.cdbLiq, lastRow.contaLiq);
+  progDiv.innerHTML = `
+    <div class="card-title"><div class="card-title-icon">📊</div>Comparativo de Rendimento Líquido</div>
+    <div class="progress-label"><span>Compromissada (sem IOF)</span><span style="color:var(--gold)">R$ ${fmtBRL(lastRow.compLiq)}</span></div>
+    <div class="progress-bar"><div class="progress-fill progress-gold" style="width:${(lastRow.compLiq/maxVal*100).toFixed(1)}%"></div></div>
+    <div class="progress-label"><span>CDB 100% CDI</span><span style="color:#aaa">R$ ${fmtBRL(lastRow.cdbLiq)}</span></div>
+    <div class="progress-bar"><div class="progress-fill progress-white" style="width:${(lastRow.cdbLiq/maxVal*100).toFixed(1)}%"></div></div>
+    <div class="progress-label"><span>Conta Remunerada</span><span style="color:var(--success)">R$ ${fmtBRL(lastRow.contaLiq)}</span></div>
+    <div class="progress-bar"><div class="progress-fill progress-green" style="width:${(lastRow.contaLiq/maxVal*100).toFixed(1)}%"></div></div>`;
+  container.appendChild(progDiv);
+
+  // Chart
+  const chartDiv = document.createElement('div');
+  chartDiv.className = 'chart-wrapper slide-up';
+  chartDiv.innerHTML = `
+    <div class="chart-header">
+      <div class="chart-title">Evolução Diária do Rendimento Líquido</div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#F5C518"></div> Compromissada</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#aaa"></div> CDB</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4CAF7D"></div> Conta Rem.</div>
+      </div>
+    </div>
+    <canvas id="comp-chart"></canvas>`;
+  container.appendChild(chartDiv);
+
+  // Table
+  const tblDiv = document.createElement('div');
+  tblDiv.className = 'table-wrap slide-up';
+  const tblRows = rows.map(r => `
+    <tr>
+      <td>Dia ${r.d} (${r.diasCorridos}dc)</td>
+      <td class="gold-text">R$ ${fmtBRL(r.compLiq)}</td>
+      <td>R$ ${fmtBRL(r.cdbLiq)}</td>
+      <td>R$ ${fmtBRL(r.contaLiq)}</td>
+      <td>${fmtPct(r.iof * 100)}</td>
+      <td>${r.equiv != null ? fmtPct(r.equiv) + ' CDI' : '—'}</td>
+    </tr>`).join('');
+  tblDiv.innerHTML = `
+    <div class="table-header"><h3>Detalhamento por Dia Útil</h3></div>
+    <div class="table-overflow">
+      <table>
+        <thead><tr><th>Dia (corridos)</th><th>Compromissada Líq.</th><th>CDB Líq.</th><th>Conta Rem. Líq.</th><th>IOF</th><th>Equiv. CDB</th></tr></thead>
+        <tbody>${tblRows}</tbody>
+      </table>
+    </div>`;
+  container.appendChild(tblDiv);
+
+  setTimeout(() => {
+    if (compChart) compChart.destroy();
+    const ctx = document.getElementById('comp-chart').getContext('2d');
+    compChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: rows.map(r => `D${r.d}`),
+        datasets: [
+          { label: 'Compromissada', data: rows.map(r => r.compLiq), borderColor: '#F5C518', backgroundColor: 'rgba(245,197,24,0.08)', fill: true, tension: 0.3, pointRadius: 2, pointBackgroundColor: '#F5C518', borderWidth: 2.5 },
+          { label: 'CDB', data: rows.map(r => r.cdbLiq), borderColor: '#aaa', backgroundColor: 'transparent', tension: 0.3, fill: false, pointRadius: 2, pointBackgroundColor: '#aaa', borderWidth: 2, borderDash: [5,4] },
+          { label: 'Conta Remunerada', data: rows.map(r => r.contaLiq), borderColor: '#4CAF7D', backgroundColor: 'transparent', tension: 0.3, fill: false, pointRadius: 2, pointBackgroundColor: '#4CAF7D', borderWidth: 1.5, borderDash: [3,3] }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor: '#1a1a1a', borderColor: 'rgba(245,197,24,0.3)', borderWidth: 1, titleColor: '#F5C518', bodyColor: '#aaa', padding: 12, callbacks: { label: ctx => ` ${ctx.dataset.label}: R$ ${fmtBRL(ctx.parsed.y)}` } }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#555', font: { size: 11 } } },
+          y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#555', font: { size: 11 }, callback: v => 'R$ ' + fmtBRL(v) } }
+        }
+      }
+    });
+  }, 50);
+}
+
+// ─── inicialização ────────────────────────────────────────────────────────────
+(function init() {
+  // Pré-preenche data de hoje no campo de data
+  const today = new Date();
+  const yyyy  = today.getFullYear();
+  const mm    = String(today.getMonth() + 1).padStart(2, '0');
+  const dd    = String(today.getDate()).padStart(2, '0');
+  document.getElementById('comp-data').value = `${yyyy}-${mm}-${dd}`;
+})();
+</script>
+</body>
+</html>
+
