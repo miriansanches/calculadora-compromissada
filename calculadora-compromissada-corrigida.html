@@ -353,6 +353,7 @@
 <script>
 let leadCaptured = false;
 let pendingCalc = null;
+let ultimaSimulacao = null; // ← guarda inputs da simulação para enviar ao Sheets
 let compChart = null;
 
 // IOF por dias corridos (calendário): chave = dias corridos a partir da aplicação
@@ -454,14 +455,27 @@ function submitLead() {
     return;
   }
 
-  const MAKE_WEBHOOK_URL = 'COLE_AQUI_A_URL_DO_SEU_WEBHOOK_MAKE';
+  // ─── COLE AQUI A URL DO SEU APPS SCRIPT (veja o arquivo webhook_apps_script.js) ───
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwscTTyvRglrqCgSoDMRn43F72WYksvU5kH0NjuIXuQJ0tb8GIFlsyD7gc__i4_1l3H/exec';
+
+  // Captura os inputs da simulação no momento do envio
+  const simInputs = {
+    valor:      document.getElementById('comp-valor').value || '',
+    selic:      document.getElementById('comp-selic').value || '',
+    taxaComp:   document.getElementById('comp-taxa').value  || '',
+    taxaCDB:    document.getElementById('comp-cdb').value   || '',
+    taxaConta:  document.getElementById('comp-conta').value || '',
+    dataInicio: document.getElementById('comp-data').value  || '',
+    prazo:      document.getElementById('comp-dias').options[document.getElementById('comp-dias').selectedIndex]?.text || ''
+  };
 
   const payload = {
     nome,
     email,
     telefone: tel,
     data: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
-    origem: 'Calculadora Compromissada — Vértiq'
+    origem: 'Calculadora Compromissada — Vértiq',
+    simulacao: simInputs
   };
 
   const submitBtn = document.querySelector('.modal-submit');
@@ -469,15 +483,15 @@ function submitLead() {
   submitBtn.textContent = 'Salvando...';
   submitBtn.disabled = true;
 
-  if (MAKE_WEBHOOK_URL !== 'COLE_AQUI_A_URL_DO_SEU_WEBHOOK_MAKE') {
-    fetch(MAKE_WEBHOOK_URL, {
+  if (APPS_SCRIPT_URL !== 'COLE_AQUI_A_URL_DO_APPS_SCRIPT') {
+    fetch(APPS_SCRIPT_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain' }, // Apps Script exige text/plain para evitar preflight CORS
       body: JSON.stringify(payload)
     }).catch(err => console.warn('Erro ao enviar lead:', err))
       .finally(() => { submitBtn.textContent = originalText; submitBtn.disabled = false; });
   } else {
-    console.log('Lead capturado (Make não configurado):', payload);
+    console.log('Lead capturado (Apps Script não configurado):', payload);
     submitBtn.textContent = originalText;
     submitBtn.disabled = false;
   }
@@ -689,4 +703,5 @@ function runCalcComp() {
 </script>
 </body>
 </html>
+
 
